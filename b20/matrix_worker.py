@@ -9,6 +9,7 @@ Every result is printed as one `RESULT {json}` line for the platform log.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import importlib.util
 import json
 import math
@@ -39,35 +40,42 @@ def load_check():
     return mod
 
 
-def ensure_case(mod, meta):
-    import xarray as xr
-    cid = meta["id"]
-    dest = CACHE / cid / "era5_37lvl.nc"
-    if dest.exists():
-        return dest.parent
+def write_case(meta, dest):
     from wrf_jax.data.mounted_era5_loader import (
         DEFAULT_2D_VARS, DEFAULT_3D_VARS, fetch_era5_region_jaxwrf,
     )
     lat, lon = (float(v) for v in meta["center"])
     h = 4.0
-    ds = fetch_era5_region_jaxwrf(
+    with fetch_era5_region_jaxwrf(
         meta["init"], meta["init"], (lat - h, lat + h), (lon - h, lon + h),
         variables_3d=DEFAULT_3D_VARS, variables_2d=DEFAULT_2D_VARS,
         source="netcdf", fallback_skin_to_t2m=True,
-    )
-    if int(ds.sizes.get("level", 0)) != 37:
-        vars3d = [v for v in ds.data_vars if "level" in ds[v].dims]
-        base = ds.drop_vars(vars3d).drop_dims("level")
-        logt = np.log(TARGET)
-        for name in vars3d:
-            da = ds[name].sortby("level")
-            out = da.assign_coords(level=np.log(da["level"].values)).interp(level=logt)
-            base[name] = out.assign_coords(level=TARGET).drop_vars("level")
-        ds = base.assign_coords(level=TARGET)
+    ) as source:
+        ds = source
+        if int(source.sizes.get("level", 0)) != 37:
+            vars3d = [v for v in source.data_vars if "level" in source[v].dims]
+            base = source.drop_vars(vars3d).drop_dims("level")
+            logt = np.log(TARGET)
+            for name in vars3d:
+                da = source[name].sortby("level")
+                out = da.assign_coords(level=np.log(da["level"].values)).interp(level=logt)
+                base[name] = out.assign_coords(level=TARGET).drop_vars("level")
+            ds = base.assign_coords(level=TARGET)
+        with tempfile.TemporaryDirectory(prefix=".era5-", dir=dest.parent) as staging:
+            tmp = Path(staging) / dest.name
+            ds.to_netcdf(tmp)
+            tmp.replace(dest)
+
+
+def ensure_case(meta):
+    dest = CACHE / meta["id"] / "era5_37lvl.nc"
+    if dest.is_file():
+        return dest.parent
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(".tmp.nc")
-    ds.to_netcdf(tmp)
-    tmp.replace(dest)
+    with (dest.parent / ".era5.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not dest.is_file():
+            write_case(meta, dest)
     return dest.parent
 
 
@@ -76,8 +84,10 @@ def register(mod, meta):
     mod.B.CASES[meta["id"]] = mod.B.Case(meta["id"], meta["id"], (lat, lon), meta["init"], ())
 
 
-def gate_verdict(path):
+def gate_verdict(path, expected_seed):
     result = json.loads(path.read_text())
+    if result.get("seed") != expected_seed:
+        raise ValueError(f"checker did not report the requested seed {expected_seed}")
     rows = result.get("rows") or []
     fails = []
     for row in rows:
@@ -91,12 +101,11 @@ def gate_verdict(path):
 
 def run_gate(mod, meta, stage, nx, seed, spinup=6):
     t0 = perf_counter()
-    os.environ["B20_SEED"] = str(seed)
-    ensure_case(mod, meta)
+    ensure_case(meta)
     register(mod, meta)
     outdir = Path(tempfile.mkdtemp(prefix=f"b20-gate-{meta['id']}-"))
     raw = outdir / "raw.json"
-    argv = [sys.argv[0], "--case", meta["id"], "--nx", str(nx), "--spinup", str(spinup),
+    argv = [sys.argv[0], "--case", meta["id"], "--nx", str(nx), "--spinup", str(spinup), "--seed", str(seed),
             "--stages", stage, "--data-root", str(CACHE), "--cases-dir", str(outdir / "cases"),
             "--out", str(raw)]
     if stage == "radiation":
@@ -107,7 +116,7 @@ def run_gate(mod, meta, stage, nx, seed, spinup=6):
         mod.main()
     finally:
         sys.argv = old
-    ok, values, fails = gate_verdict(raw)
+    ok, values, fails = gate_verdict(raw, seed)
     return {"mode": "gate", "gate_pass": ok, "values": values, "failures": fails,
             "seconds": round(perf_counter() - t0, 1)}
 
@@ -115,7 +124,7 @@ def run_gate(mod, meta, stage, nx, seed, spinup=6):
 def run_forward(mod, meta, nx, steps):
     import jax
     t0 = perf_counter()
-    ensure_case(mod, meta)
+    ensure_case(meta)
     register(mod, meta)
     B = mod.B
     case = B.CASES[meta["id"]]
@@ -167,9 +176,8 @@ def main():
     stages = [v for v in args.stages.split(",") if v]
     modes = [v for v in args.modes.split(",") if v]
     if args.prefetch:
-        mod = load_check()
         for meta in CASES:
-            ensure_case(mod, meta)
+            ensure_case(meta)
             print("PREFETCH " + meta["id"], flush=True)
         print("PREFETCH_DONE", flush=True)
         return
@@ -191,6 +199,7 @@ def main():
     mine = tasks[args.gpu::args.ngpu]
     print(f"WORKER gpu={args.gpu} shard={args.shard}/{args.nshards} tasks={len(mine)}", flush=True)
     mod = load_check()
+    failures = 0
     for tid, meta, stage, nx, mode, seed in mine:
         t0 = perf_counter()
         try:
@@ -200,12 +209,14 @@ def main():
                 res = run_forward(mod, meta, nx, 20)
         except Exception as exc:
             res = {"error": repr(exc)}
+            failures += 1
         line = {"task": tid, "case": meta["id"], "stage": stage, "nx": nx,
                 "mode": mode, "seed": seed, **res,
                 "wall_s": round(perf_counter() - t0, 1)}
         print("RESULT " + json.dumps(line), flush=True)
-    print(f"WORKER_DONE gpu={args.gpu} shard={args.shard}", flush=True)
+    print(f"WORKER_DONE gpu={args.gpu} shard={args.shard} errors={failures}", flush=True)
+    return int(failures > 0)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

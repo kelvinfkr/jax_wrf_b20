@@ -13,11 +13,22 @@ derivative checks) plus 25 cases x nx {64,128} x 20-step forward smokes.
 Shards are assigned by `crc32(task_id) % nshards`, so eight 8-card jobs cover
 the matrix disjointly. On a public-fallback node:
 
-    git clone --depth 1 --filter=blob:none --sparse \
-        -b codex/mesodiff-b20-fill https://github.com/kelvinfkr/jax_wrf /tmp/jw
-    cd /tmp/jw && git sparse-checkout set src scripts experiments config b20
-    pip install -q "jax[cuda12]" xarray netCDF4 pyyaml optax scipy
-    python b20/matrix_worker.py --shard "$SHARD" --nshards 8 --gpu "$i" --ngpu 8 --seeds 2
+    git clone --depth 1 https://github.com/kelvinfkr/jax_wrf_b20 /tmp/jw
+    cd /tmp/jw
+    python3 -m pip install -e '.[ml,data]' 'jax[cuda12]' pyyaml
+    bash b20/public_run.sh "${SHARD:-0}"
+
+Prepare these dependencies in the runtime before scheduling the GPU job when
+possible. The public runner checks the imports, prefetches the case cache,
+then waits for the real exit code of each GPU worker. A scientific gate result
+is recorded by the worker; I/O or dependency failures make the job exit
+nonzero.
+
+The four Thompson files in the `thompson-tables-v1` release can be verified on
+CPU after checking the archive digest
+`433061c3b4ca0168d1096be6354ae62d7786e293907a4f0728caf478c601aa71`:
+
+    PYTHONPATH=src JAX_PLATFORMS=cpu python3 b20/check_thompson_tables.py extracted/
 
 The raw RRTMG tables are in `src/wrf_jax/physics/data/`, so no external
 `WRF_JAX_TABLE_DIR` is needed.

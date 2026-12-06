@@ -39,6 +39,7 @@ def main():
     p.add_argument("--nx", type=int, default=12)
     p.add_argument("--nz", type=int, default=20)
     p.add_argument("--spinup", type=int, default=6)
+    p.add_argument("--seed", type=int, default=0, help="random seed for the tangent and cotangent")
     p.add_argument("--stages", default="radiation|microphysics|surface|pbl|cumulus|moist_physics|phy_prep|shallowcu")
     p.add_argument("--data-root", type=Path, required=True)
     p.add_argument("--cases-dir", type=Path, required=True)
@@ -46,6 +47,15 @@ def main():
     p.add_argument("--exclude", default="", help="regex of output names to drop from the dot test")
     p.add_argument("--no-scale-tangents", action="store_true")
     args = p.parse_args()
+    if args.seed < 0:
+        p.error("--seed must be nonnegative")
+    if args.out.exists():
+        report = json.loads(args.out.read_text())
+        if report.get("seed", 0) != args.seed:
+            p.error("--seed differs from the existing output; use a new --out path")
+    else:
+        report = {"rows": []}
+    report["seed"] = args.seed
     t_start = perf_counter()
     pattern = re.compile(args.stages)
 
@@ -76,9 +86,8 @@ def main():
     DS._stage_jit_call = full
     print("[stage-iso] calls " + json.dumps([c[0].__name__ for c in calls]), flush=True)
 
-    report = json.loads(args.out.read_text()) if args.out.exists() else {"rows": []}
     done = {r["i"] for r in report["rows"]}
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(args.seed)
     floating = lambda a: isinstance(a, jax.Array) and jnp.issubdtype(a.dtype, jnp.floating)  # noqa: E731
 
     def tree_dot(p_, q):
