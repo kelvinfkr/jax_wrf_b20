@@ -84,8 +84,10 @@ def register(mod, meta):
     mod.B.CASES[meta["id"]] = mod.B.Case(meta["id"], meta["id"], (lat, lon), meta["init"], ())
 
 
-def gate_verdict(path):
+def gate_verdict(path, expected_seed):
     result = json.loads(path.read_text())
+    if result.get("seed") != expected_seed:
+        raise ValueError(f"checker did not report the requested seed {expected_seed}")
     rows = result.get("rows") or []
     fails = []
     for row in rows:
@@ -99,12 +101,11 @@ def gate_verdict(path):
 
 def run_gate(mod, meta, stage, nx, seed, spinup=6):
     t0 = perf_counter()
-    os.environ["B20_SEED"] = str(seed)
     ensure_case(meta)
     register(mod, meta)
     outdir = Path(tempfile.mkdtemp(prefix=f"b20-gate-{meta['id']}-"))
     raw = outdir / "raw.json"
-    argv = [sys.argv[0], "--case", meta["id"], "--nx", str(nx), "--spinup", str(spinup),
+    argv = [sys.argv[0], "--case", meta["id"], "--nx", str(nx), "--spinup", str(spinup), "--seed", str(seed),
             "--stages", stage, "--data-root", str(CACHE), "--cases-dir", str(outdir / "cases"),
             "--out", str(raw)]
     if stage == "radiation":
@@ -115,7 +116,7 @@ def run_gate(mod, meta, stage, nx, seed, spinup=6):
         mod.main()
     finally:
         sys.argv = old
-    ok, values, fails = gate_verdict(raw)
+    ok, values, fails = gate_verdict(raw, seed)
     return {"mode": "gate", "gate_pass": ok, "values": values, "failures": fails,
             "seconds": round(perf_counter() - t0, 1)}
 

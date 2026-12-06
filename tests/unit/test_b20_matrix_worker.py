@@ -1,8 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+import json
 from pathlib import Path
 from threading import Event
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -67,3 +69,28 @@ def test_worker_exit_distinguishes_gate_rejection_from_io_error(
     result = capsys.readouterr().out
     assert result.count("RESULT ") == 2
     assert f"errors={2 * exit_code}" in result
+
+
+@pytest.mark.parametrize("reported_seed", [None, 0, 1])
+def test_gate_requires_checker_to_confirm_requested_seed(worker, monkeypatch, tmp_path, reported_seed):
+    monkeypatch.setattr(worker, "ensure_case", lambda meta: None)
+    monkeypatch.setattr(worker, "register", lambda module, meta: None)
+    monkeypatch.setattr(worker.tempfile, "mkdtemp", lambda **kwargs: str(tmp_path))
+    original_argv = sys.argv
+
+    def check():
+        assert sys.argv[sys.argv.index("--seed") + 1] == "1"
+        rows = [{"i": 0, "stage": "radiation", **dict.fromkeys(worker.LIMITS, 0.0)}]
+        report = {"rows": rows}
+        if reported_seed is not None:
+            report["seed"] = reported_seed
+        (tmp_path / "raw.json").write_text(json.dumps(report))
+
+    module = SimpleNamespace(main=check)
+    if reported_seed == 1:
+        result = worker.run_gate(module, {"id": "storm"}, "radiation", 16, 1)
+        assert result["gate_pass"]
+    else:
+        with pytest.raises(ValueError, match="requested seed 1"):
+            worker.run_gate(module, {"id": "storm"}, "radiation", 16, 1)
+    assert sys.argv is original_argv
