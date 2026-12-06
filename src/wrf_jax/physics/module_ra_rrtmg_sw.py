@@ -2772,8 +2772,48 @@ def _reftra_sw_wrf_real(
     ))
 
 
+def _sw_reftra_linear_exp(depth, exp_tbl, bpade, rounding_token):
+    # Use the original table index and the continuous Pade slope. In the
+    # optically thin branch keep the quadratic wide through cancellation.
+    depth_real = depth.astype(jnp.float32)
+    sampled = _sw_exp_lookup_real(lax.stop_gradient(depth_real), exp_tbl, bpade, rounding_token)
+    approx = 1.0 - depth + 0.5 * depth * depth
+    return jnp.where(depth_real <= jnp.float32(0.06), approx,
+                     pade_transmittance(depth, sampled.astype(depth.dtype)))
+
+
+@jax.custom_jvp
+def _reftra_sw_real(lrt, zg, zto1, zw, prmuz_arr, exp_tbl, bpade, rounding_token):
+    return _reftra_sw_equations(lrt, zg, zto1, zw, prmuz_arr, exp_tbl, bpade, rounding_token)
+
+
+@_reftra_sw_real.defjvp
+def _reftra_sw_real_jvp(primals, tangents):
+    if not jax.config.x64_enabled:
+        return jax.jvp(_reftra_sw_equations, primals, tangents)
+
+    lrt, zg, zto1, zw, mu, exp_tbl, bpade, token = primals
+    _, dzg, dzto1, dzw, dmu, dexp_tbl, _, _ = tangents
+    result = _reftra_sw_real(*primals)
+
+    def wide(g, tau, omega, mu, table):
+        return _reftra_sw_equations(lrt, g, tau, omega, mu, table, bpade, token, linearizing=True)
+
+    values = jax.tree.map(lambda a: a.astype(jnp.float64), (zg, zto1, zw, mu))
+    directions = jax.tree.map(lambda a: a.astype(jnp.float64), (dzg, dzto1, dzw, dmu))
+    _, tangent = jax.jvp(wide, (*values, exp_tbl), (*directions, dexp_tbl))
+    tangent = jax.tree.map(lambda d: jnp.where(token == 0, d.astype(jnp.float32), 0.0), tangent)
+    return result, tangent
+
+
 def _reftra_sw_real_values(
     *, lrt, zg, zto1, zw, prmuz_arr, exp_tbl, bpade, rounding_token,
+) -> RrtmgSwReftraResult:
+    return _reftra_sw_real(lrt, zg, zto1, zw, prmuz_arr, exp_tbl, bpade, rounding_token)
+
+
+def _reftra_sw_equations(
+    lrt, zg, zto1, zw, prmuz_arr, exp_tbl, bpade, rounding_token, *, linearizing=False,
 ) -> RrtmgSwReftraResult:
     """Shared ``reftra_sw`` equations with WRF REAL assignment boundaries."""
     from wrf_jax.core.real_arithmetic import (
@@ -2783,6 +2823,19 @@ def _reftra_sw_real_values(
         real_divide_assigned as _wrf_real_div,
         real_assignment as _wrf_real_store,
     )
+
+    exp_lookup = _sw_exp_lookup_real
+    if linearizing:
+        # The general two-stream solution subtracts nearly equal squared
+        # coefficients and divides by small differences of flux terms. Their
+        # binary32 rounding errors are amplified in the transpose. Use wide
+        # arithmetic for those sensitivities and keep the WRF REAL primal.
+        _wrf_real_add = lambda a, b, _: a + b
+        _wrf_real_sub = lambda a, b, _: a - b
+        _wrf_real_mul = lambda a, b, _: a * b
+        _wrf_real_div = lambda a, b, _: a / b
+        _wrf_real_store = lambda a, _: a
+        exp_lookup = _sw_reftra_linear_exp
 
     zero = jnp.float32(0.0)
     one = jnp.float32(1.0)
@@ -2862,7 +2915,7 @@ def _reftra_sw_real_values(
         _wrf_real_div(zto1, prmuz_arr, rounding_token),
         jnp.float32(500.0),
     )
-    exp_cons = _sw_exp_lookup_real(ze_cons, exp_tbl, bpade, rounding_token)
+    exp_cons = exp_lookup(ze_cons, exp_tbl, bpade, rounding_token)
     pref_cons = _wrf_real_div(
         _wrf_real_sub(
             zgt,
@@ -2883,7 +2936,7 @@ def _reftra_sw_real_values(
         rounding_token,
     )
     ptrad_cons = _wrf_real_sub(one, prefd_cons, rounding_token)
-    clear_cons = exp_cons == one
+    clear_cons = exp_cons.astype(jnp.float32) == one
     pref_cons = jnp.where(clear_cons, zero, pref_cons)
     ptra_cons = jnp.where(clear_cons, one, ptra_cons)
     prefd_cons = jnp.where(clear_cons, zero, prefd_cons)
@@ -2989,9 +3042,9 @@ def _reftra_sw_real_values(
         _wrf_real_div(zto1, prmuz_arr, rounding_token),
         jnp.float32(500.0),
     )
-    zem1 = _sw_exp_lookup_real(ze1, exp_tbl, bpade, rounding_token)
+    zem1 = exp_lookup(ze1, exp_tbl, bpade, rounding_token)
     zep1 = _wrf_real_div(one, zem1, rounding_token)
-    zem2 = _sw_exp_lookup_real(ze2, exp_tbl, bpade, rounding_token)
+    zem2 = exp_lookup(ze2, exp_tbl, bpade, rounding_token)
     zep2 = _wrf_real_div(one, zem2, rounding_token)
 
     zdenr = _wrf_real_add(

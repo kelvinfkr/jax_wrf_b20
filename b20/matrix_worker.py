@@ -161,10 +161,19 @@ def main():
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--stages", default="radiation,microphysics")
     ap.add_argument("--modes", default="gate,forward")
+    ap.add_argument("--prefetch", action="store_true")
     args = ap.parse_args()
 
     stages = [v for v in args.stages.split(",") if v]
     modes = [v for v in args.modes.split(",") if v]
+    if args.prefetch:
+        mod = load_check()
+        for meta in CASES:
+            ensure_case(mod, meta)
+            print("PREFETCH " + meta["id"], flush=True)
+        print("PREFETCH_DONE", flush=True)
+        return
+
     tasks = []
     for meta in CASES:
         if "gate" in modes:
