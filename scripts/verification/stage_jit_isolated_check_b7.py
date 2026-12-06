@@ -49,9 +49,12 @@ def main():
     args = p.parse_args()
     if args.seed < 0:
         p.error("--seed must be nonnegative")
-    report = json.loads(args.out.read_text()) if args.out.exists() else {"rows": []}
-    if report.get("seed", 0) != args.seed:
-        p.error("--seed differs from the existing output; use a new --out path")
+    if args.out.exists():
+        report = json.loads(args.out.read_text())
+        if report.get("seed", 0) != args.seed:
+            p.error("--seed differs from the existing output; use a new --out path")
+    else:
+        report = {"rows": []}
     report["seed"] = args.seed
     t_start = perf_counter()
     pattern = re.compile(args.stages)
