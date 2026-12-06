@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wrf-jax"
+version = "1.1.28+da0"
+description = "End-to-end differentiable WRF-JAX with Zero-WPS ERA5/HRRR loading, Smooth-AD, and Neural Data Assimilation"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "jax>=0.4.30",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "xarray>=2024.1",
+    "netCDF4>=1.6",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+data = ["gcsfs>=2024.1", "zarr>=2.17"]
+ml = ["flax>=0.8", "optax>=0.2"]
+dev = ["pytest>=8.0", "pytest-xdist>=3.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"wrf_jax.physics" = ["data/*.npz", "data/rrtmg/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

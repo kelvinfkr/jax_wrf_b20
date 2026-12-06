@@ -1,0 +1,71 @@
+{
+  "platform": "qz_8gpu",
+  "cluster": "qz_station",
+  "num_devices": 8,
+  "gpu_count": 8,
+  "mode": "compiled-direct",
+  "hours": 0,
+  "duration_seconds": 3600,
+  "snapshot_interval_seconds": 600,
+  "distributed": {
+    "num_devices": 8,
+    "default_profile": "da_train_4x2",
+    "profiles": {
+      "inference_1x8": {
+        "description": "8-GPU row-sharded domain-parallel inference",
+        "mode": "row",
+        "mesh_shape": [1, 8],
+        "axis_names": ["batch", "row"],
+        "batch_shards": 1,
+        "row_shards": 8,
+        "halo_width": 0,
+        "use_shard_map": false,
+        "checkpoint": false,
+        "block_size": 1
+      },
+      "da_train_4x2": {
+        "description": "4-member batch x 2-way row hybrid multi-GPU differentiable DA training",
+        "mode": "batch_row",
+        "mesh_shape": [4, 2],
+        "axis_names": ["batch", "row"],
+        "batch_shards": 4,
+        "row_shards": 2,
+        "halo_width": 0,
+        "use_shard_map": false,
+        "checkpoint": true,
+        "block_size": 10
+      },
+      "da_train_8x1": {
+        "description": "8-member data-parallel multi-GPU differentiable DA training with pmean gradient sync",
+        "mode": "batch_row",
+        "mesh_shape": [8, 1],
+        "axis_names": ["batch", "row"],
+        "batch_shards": 8,
+        "row_shards": 1,
+        "halo_width": 0,
+        "use_shard_map": true,
+        "checkpoint": true,
+        "block_size": 10
+      }
+    }
+  },
+  "checkpointing": {
+    "enabled": true,
+    "block_size": 10,
+    "policy": "nothing_saveable",
+    "save_dir": "/tmp/wrf_jax_qz_8gpu_checkpoints"
+  },
+  "environment": {
+    "WRF_PY_GPU_COUNT": 8,
+    "WRF_PY_ENABLE_JAX_X64": false,
+    "JAX_PLATFORMS": "cuda",
+    "JAX_INCLUDE_FULL_TRACEBACKS_IN_LOCATIONS": false,
+    "JAX_COMPILATION_CACHE_INCLUDE_METADATA_IN_KEY": false,
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.90",
+    "NCCL_DEBUG": "WARN",
+    "NCCL_ASYNC_ERROR_HANDLING": "1",
+    "NCCL_P2P_LEVEL": "NVL",
+    "XLA_FLAGS": "--xla_gpu_enable_latency_hiding_scheduler=true --xla_gpu_all_reduce_combine_threshold_bytes=67108864 --xla_allow_excess_precision=false"
+  }
+}

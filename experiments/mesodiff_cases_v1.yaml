@@ -1,0 +1,302 @@
+# MesoDiff fair-comparison case list, version 1 (pre-registration artifact).
+#
+# Selection frame: the intersection of the HRRR archive, the WeatherBench2
+# GraphCast / Pangu / GenCast forecast archives, and CONUS precipitation
+# observations.  GenCast is only archived for 2020, so every case is in 2020.
+# The list is stratified by season and region and is fixed before any forecast
+# is run; cases are not added or dropped after seeing scores.
+#
+# Domains are square, 3 km, 20 vertical levels, 48 h forecasts initialised at
+# the stated UTC cycle.  Severe-convection boxes are 360 x 360 (1080 km),
+# hurricane boxes 480 x 480 (1440 km, enough for a 48 h track), winter and
+# orographic boxes 360-420 cells.  All boxes stay inside CONUS and inside the
+# HRRR domain.
+version: 1
+generated: "2026-12-06"
+frame:
+  hrrr_archive: "s3://noaa-hrrr-bdp-pds (CONUS 3 km, 2014-07-30 onward)"
+  ml_forecasts:
+    graphcast: "gs://weatherbench2/datasets/graphcast/2020/date_range_2019-11-16_2021-02-01_12_hours-240x121_equiangular_with_poles_conservative.zarr"
+    pangu: "gs://weatherbench2/datasets/pangu/2018-2022_0012_0p25.zarr"
+    gencast: "gs://weatherbench2/datasets/gencast/2020-1440x721.zarr"
+  note: >-
+    GenCast covers 2020 only (732 12-hourly initialisations, 56 members).
+    GraphCast covers 2019-11-16..2021-01-31 and Pangu 2018-01-01..2022-12-31,
+    so all three overlap on the 2020 cases below.  Pangu carries no
+    precipitation field in WeatherBench2 and is therefore scored only on
+    track, intensity and kinetic-energy metrics.
+
+defaults:
+  dx_m: 3000
+  nz: 20
+  hours: 48
+  output_interval_h: 1
+  bc_source: "ERA5 pressure levels, 0.25 deg, 6-hourly"
+  land_surface: "Noah"
+  pbl: "MYJ"
+  radiation: "RRTMG"
+  microphysics: "Thompson"
+  cumulus: "Tiedtke (explicit convection at 3 km; no cumulus parameterisation in the inner domain)"
+
+# Hourly observation priority:
+#   mrms  = MRMS MultiSensor_QPE_01H Pass2 (AWS, starts 2020-10-14)
+#   stage4_daily = NOAA Stage IV daily netCDF (all 2020); hourly Stage IV is
+#                  requested from NCAR RDA ds507.5 (registration; see prereg).
+cases:
+  # ---- winter storms / ice (DJF + shoulder) -------------------------------
+  - id: winter_midwest_ice_20200111
+    category: winter_storm
+    season: DJF
+    region: Midwest
+    init_utc: "2020-01-11T00:00:00Z"
+    center: [43.0, -85.0]
+    nx: 420
+    why: "Freezing-rain corridor from Iowa to Michigan; tests ice-phase microphysics and cold-surface fluxes."
+    obs: stage4_daily
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+  - id: winter_plains_snow_20200117
+    category: winter_storm
+    season: DJF
+    region: Northern_Plains
+    init_utc: "2020-01-17T00:00:00Z"
+    center: [44.5, -96.0]
+    nx: 420
+    why: "Banded snow across the Dakotas/Minnesota; sharp snowfall gradient for neighbourhood scores."
+    obs: stage4_daily
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+  - id: winter_northeast_20200206
+    category: winter_storm
+    season: DJF
+    region: Northeast
+    init_utc: "2020-02-06T00:00:00Z"
+    center: [42.5, -73.5]
+    nx: 420
+    why: "Mixed rain/snow coastal front; coastal gradient and urban corridor."
+    obs: stage4_daily
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+  - id: winter_highplains_20200314
+    category: winter_storm
+    season: MAM
+    region: High_Plains
+    init_utc: "2020-03-14T00:00:00Z"
+    center: [39.5, -104.8]
+    nx: 360
+    why: "Front Range blizzard; orographic plus upslope component in a winter case."
+    obs: stage4_daily
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+  - id: winter_greatlakes_20201130
+    category: winter_storm
+    season: SON
+    region: Great_Lakes
+    init_utc: "2020-11-30T00:00:00Z"
+    center: [42.0, -83.0]
+    nx: 420
+    why: "Lake-effect snow band downwind of Lake Michigan; tests surface heat/moisture fluxes."
+    obs: stage4_daily
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+  - id: winter_noreaster_20201216
+    category: winter_storm
+    season: DJF
+    region: Northeast
+    init_utc: "2020-12-16T12:00:00Z"
+    center: [41.5, -72.5]
+    nx: 420
+    why: "Major I-95 nor'easter; heavy snow band and coastal wind, a high-impact 24-48 h forecast."
+    obs: mrms
+    reference: "https://www.wpc.ncep.noaa.gov/storm_summaries/"
+
+  # ---- severe convection / MCS (MAM-JJA) ----------------------------------
+  - id: severe_nashville_20200303
+    category: severe_convection
+    season: MAM
+    region: Southeast
+    init_utc: "2020-03-02T12:00:00Z"
+    center: [36.2, -86.8]
+    nx: 360
+    why: "Nashville tornado supercell; isolated convective mode and urban impact."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_easter_20200412
+    category: severe_convection
+    season: MAM
+    region: Southeast
+    init_utc: "2020-04-12T00:00:00Z"
+    center: [32.8, -87.5]
+    nx: 360
+    why: "Easter Sunday outbreak, 140+ tornadoes; the largest QLCS/supercell event of spring 2020."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_oklahoma_20200422
+    category: severe_convection
+    season: MAM
+    region: Southern_Plains
+    init_utc: "2020-04-22T00:00:00Z"
+    center: [35.5, -97.5]
+    nx: 360
+    why: "Dryline initiation in central Oklahoma; tests convective timing and initiation."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_texas_20200515
+    category: severe_convection
+    season: MAM
+    region: Southern_Plains
+    init_utc: "2020-05-15T00:00:00Z"
+    center: [31.5, -97.0]
+    nx: 360
+    why: "Central Texas MCS and heavy rain; overlap of severe and flash-flood signals."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_highplains_20200523
+    category: severe_convection
+    season: MAM
+    region: High_Plains
+    init_utc: "2020-05-23T00:00:00Z"
+    center: [37.0, -100.0]
+    nx: 360
+    why: "High-based supercells over the dryline; strong evaporative cooling and cold pools."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_minnesota_20200607
+    category: severe_convection
+    season: JJA
+    region: Upper_Midwest
+    init_utc: "2020-06-07T00:00:00Z"
+    center: [46.0, -94.0]
+    nx: 360
+    why: "Northern Plains elevated convection; tests stable-layer initiation away from the dryline."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_midwest_20200621
+    category: severe_convection
+    season: JJA
+    region: Midwest
+    init_utc: "2020-06-21T00:00:00Z"
+    center: [41.5, -88.0]
+    nx: 360
+    why: "Nocturnal MCS across Illinois/Indiana; nocturnal timing and upstream propagation."
+    obs: stage4_daily
+    reference: "https://www.spc.noaa.gov/climo/online/"
+  - id: severe_derecho_20200810
+    category: severe_convection
+    season: JJA
+    region: Midwest
+    init_utc: "2020-08-10T00:00:00Z"
+    center: [42.0, -93.5]
+    nx: 360
+    why: "Iowa derecho, 140 mph gusts, 1000+ km damage path; the canonical 2020 mesoscale wind event."
+    obs: stage4_daily
+    reference: "https://www.ncei.noaa.gov/access/billions/"
+
+  # ---- hurricanes (JJA-SON) ------------------------------------------------
+  - id: hurricane_hanna_20200725
+    category: hurricane
+    season: JJA
+    region: Texas_Gulf_Coast
+    init_utc: "2020-07-25T12:00:00Z"
+    center: [27.2, -97.4]
+    nx: 480
+    why: "Texas landfall; compact core and coastal rainband, first 2020 CONUS hurricane."
+    obs: stage4_daily
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_isaias_20200803
+    category: hurricane
+    season: JJA
+    region: Southeast_Coast
+    init_utc: "2020-08-03T12:00:00Z"
+    center: [33.9, -78.4]
+    nx: 480
+    why: "North Carolina landfall then fast extratropical transition up the I-95 corridor."
+    obs: stage4_daily
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_laura_20200826
+    category: hurricane
+    season: JJA
+    region: Louisiana_Gulf_Coast
+    init_utc: "2020-08-26T12:00:00Z"
+    center: [29.8, -93.3]
+    nx: 480
+    why: "Category 4 Louisiana landfall; rapid intensification and storm-surge-sensitive track."
+    obs: stage4_daily
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_sally_20200915
+    category: hurricane
+    season: SON
+    region: Alabama_Gulf_Coast
+    init_utc: "2020-09-15T12:00:00Z"
+    center: [30.3, -87.7]
+    nx: 480
+    why: "Slow-moving Gulf Coast hurricane; extreme 24 h rainfall and stalling track."
+    obs: stage4_daily
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_delta_20201009
+    category: hurricane
+    season: SON
+    region: Louisiana_Gulf_Coast
+    init_utc: "2020-10-09T12:00:00Z"
+    center: [29.8, -93.0]
+    nx: 480
+    why: "Louisiana landfall in the MRMS hourly era; second Louisiana hurricane in six weeks."
+    obs: mrms
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_zeta_20201028
+    category: hurricane
+    season: SON
+    region: Louisiana_Gulf_Coast
+    init_utc: "2020-10-28T12:00:00Z"
+    center: [29.3, -90.7]
+    nx: 480
+    why: "Fast-moving Louisiana landfall; wind field and track at the MRMS hourly window edge."
+    obs: mrms
+    reference: "https://www.nhc.noaa.gov/2020/"
+  - id: hurricane_eta_20201111
+    category: hurricane
+    season: SON
+    region: Florida_Gulf_Coast
+    init_utc: "2020-11-11T12:00:00Z"
+    center: [29.1, -83.0]
+    nx: 480
+    why: "Late-season Florida landfall; large rain shield and a different coastal geometry."
+    obs: mrms
+    reference: "https://www.nhc.noaa.gov/2020/"
+
+  # ---- orographic / atmospheric river (DJF + SON) --------------------------
+  - id: orographic_pnw_20200126
+    category: orographic_rain
+    season: DJF
+    region: Pacific_Northwest
+    init_utc: "2020-01-26T00:00:00Z"
+    center: [46.5, -122.0]
+    nx: 360
+    why: "Cascade atmospheric river; strong orographic enhancement and rain-shadow gradient."
+    obs: stage4_daily
+    reference: "https://cw3e.ucsd.edu/ar_catalog/"
+  - id: orographic_california_20200206
+    category: orographic_rain
+    season: DJF
+    region: California
+    init_utc: "2020-02-05T12:00:00Z"
+    center: [38.5, -121.5]
+    nx: 360
+    why: "Sierra Nevada atmospheric river; snow level and terrain-locked precipitation."
+    obs: stage4_daily
+    reference: "https://cw3e.ucsd.edu/ar_catalog/"
+  - id: orographic_socal_20200322
+    category: orographic_rain
+    season: MAM
+    region: Southern_California
+    init_utc: "2020-03-22T00:00:00Z"
+    center: [34.2, -118.5]
+    nx: 360
+    why: "Transverse ranges; steep coastal-to-desert precipitation gradient."
+    obs: stage4_daily
+    reference: "https://cw3e.ucsd.edu/ar_catalog/"
+  - id: orographic_pnw_20201113
+    category: orographic_rain
+    season: SON
+    region: Pacific_Northwest
+    init_utc: "2020-11-13T00:00:00Z"
+    center: [47.0, -122.5]
+    nx: 360
+    why: "First major autumn AR; tests the seasonal transition of orographic forcing."
+    obs: stage4_daily
+    reference: "https://cw3e.ucsd.edu/ar_catalog/"

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exact-adjoint radar 4D-Var through a differentiable WRF: results</title>
+<style>
+.viz-root{color-scheme:light;--surface-0:#f7f7f5;--surface-1:#ffffff;--border:#e2e2e0;--grid:#ececea;--text-primary:#191919;--text-secondary:#666666;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--mid:#efefef;--neg:#1b64be;--pos:#d03a3b;--ring:#191919}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;--surface-0:#111111;--surface-1:#191919;--border:#2c2c2c;--grid:#262626;--text-primary:#efefef;--text-secondary:#9c9c9c;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--mid:#383838;--neg:#519ced;--pos:#eb6263;--ring:#efefef}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--surface-0:#111111;--surface-1:#191919;--border:#2c2c2c;--grid:#262626;--text-primary:#efefef;--text-secondary:#9c9c9c;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--mid:#383838;--neg:#519ced;--pos:#eb6263;--ring:#efefef}
+*{box-sizing:border-box}
+body{margin:0}
+.viz-root{background:var(--surface-0);color:var(--text-primary);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:32px 20px 64px}
+main{max-width:1080px;margin:0 auto}
+header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+h1{font-size:26px;line-height:1.25;margin:0 0 8px;max-width:820px}
+h2{font-size:19px;margin:0 0 4px}
+.lede{color:var(--text-secondary);max-width:820px;margin:0}
+button.theme{background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:24px 0}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.tile .v{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile .k{color:var(--text-secondary);font-size:13px}
+.tile .src{color:var(--text-secondary);font-size:11px;margin-top:6px;font-family:ui-monospace,monospace;word-break:break-all}
+section.card{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:20px;margin:16px 0}
+.sub{color:var(--text-secondary);font-size:13.5px;margin:0 0 12px;max-width:860px}
+.src{color:var(--text-secondary);font-size:11.5px;font-family:ui-monospace,monospace}
+.row{display:flex;flex-wrap:wrap;gap:20px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:4px 0 8px;color:var(--text-primary)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.legend i.box{height:12px;width:12px;border-radius:3px}
+svg text{fill:var(--text-secondary);font-size:11.5px;font-family:inherit}
+svg .lbl{fill:var(--text-primary);font-size:12px}
+.tip{position:fixed;pointer-events:none;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9;font-variant-numeric:tabular-nums;white-space:nowrap}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--text-secondary);font-size:13px}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--border);padding:4px 10px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+.maps{display:grid;grid-template-columns:auto repeat(3,1fr);gap:8px 14px;align-items:center}
+.maps .h{font-size:13px;color:var(--text-secondary);text-align:center}
+.maps .rh{font-size:13px;color:var(--text-primary);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+.cbar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);margin-top:8px}
+.cbar .bar{width:180px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--neg),var(--mid),var(--pos))}
+footer{color:var(--text-secondary);font-size:12.5px;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+<header>
+  <div>
+    <h1>Exact-adjoint radar 4D-Var through a differentiable WRF</h1>
+    <p class="lede">Fused Gauss-Newton solvers, batched Hessian sketches and per-column microphysics estimation on GPUs. Every number on this page is read from a committed file under <code>results/</code>; each panel names its file.</p>
+  </div>
+  <button class="theme" id="theme" type="button">Toggle theme</button>
+</header>
+<div class="tiles" id="tiles"></div>
+<div id="sections"></div>
+<footer>Built by <code>scripts/make_demo.py</code> from <code>results/</code>. Paper draft: <code>docs/paper/mesodiff_4dvar.md</code>. ERA5 contains modified Copernicus Climate Change Service information.</footer>
+</main>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s, r = document) => r.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const css = v => getComputedStyle($(".viz-root")).getPropertyValue(v).trim();
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.max(8, e.clientY - tip.offsetHeight - 10);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.style.display = "none"; }
+function el(tag, attrs = {}, parent) { const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (parent) parent.appendChild(n); return n; }
+function h(tag, html, cls) { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; }
+const fmt = (v, d = 3) => v == null ? "–" : (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : (+v).toFixed(d));
+
+$("#theme").onclick = () => { const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; render(); };
+
+function tile(v, k, src) { const t = h("div", null, "tile");
+  t.append(h("div", v, "v"), h("div", k, "k"), h("div", src, "src")); return t; }
+
+function card(title, sub, src) { const c = h("section", null, "card");
+  c.append(h("h2", title)); if (sub) c.append(h("p", sub, "sub")); c.src = src; return c; }
+function finish(c, rows, head) { if (rows) { const d = h("details"); d.append(h("summary", "Table view"));
+    const t = h("table"); t.innerHTML = "<tr>" + head.map(x => `<th>${x}</th>`).join("") + "</tr>" +
+      rows.map(r => "<tr>" + r.map(x => `<td>${typeof x === "number" ? fmt(x) : x}</td>`).join("") + "</tr>").join("");
+    d.append(t); c.append(d); }
+  if (c.src) c.append(h("div", "Source: " + c.src, "src")); }
+
+// ---------- line chart (one y axis; optional log scales) ----------
+function lineChart(parent, series, o) {
+  const W = o.w || 480, H = o.h || 260, m = {l: 58, r: o.rpad || 110, t: 12, b: 38};
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", style: `max-width:${W}px`, role: "img", "aria-label": o.label}, parent);
+  const xs = series.flatMap(s => s.pts.map(p => p[0])), ys = series.flatMap(s => s.pts.map(p => p[1]));
+  const tx = o.logx ? Math.log10 : (v => v), ty = o.logy ? Math.log10 : (v => v);
+  let x0 = Math.min(...xs.map(tx)), x1 = Math.max(...xs.map(tx)), y0 = o.y0 != null ? ty(o.y0) : Math.min(...ys.map(ty)), y1 = Math.max(...ys.map(ty));
+  if (!o.logy && o.y0 == null) y0 = Math.min(0, y0);
+  const pad = (y1 - y0) * 0.06; y1 += pad; if (o.logy) y0 -= pad;
+  const X = v => m.l + (tx(v) - x0) / (x1 - x0 || 1) * (W - m.l - m.r), Y = v => H - m.b - (ty(v) - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+  const ticks = (a, b, log) => { if (log) { const out = [], mult = (b - a) < 2 ? [1, 2, 5] : [1]; for (let e = Math.floor(a); e <= Math.ceil(b); e++) for (const k of mult) { const v = k * 10 ** e, lv = Math.log10(v); if (lv >= a - 1e-9 && lv <= b + 1e-9) out.push(v); } return out; }
+    const step = 10 ** Math.floor(Math.log10((b - a) / 4 || 1)); const s = [1, 2, 5, 10].map(k => k * step).find(k => (b - a) / k <= 5) || step * 10;
+    const out = []; for (let v = Math.ceil(a / s) * s; v <= b + 1e-9; v += s) out.push(+v.toPrecision(10)); return out; };
+  for (const v of ticks(y0, y1, o.logy)) { el("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: css("--grid")}, svg);
+    el("text", {x: m.l - 6, y: Y(v) + 4, "text-anchor": "end"}, svg).textContent = o.logy ? (v >= 1e4 ? (v / 1e3) + "k" : v) : v; }
+  for (const v of (o.xticks || ticks(x0, x1, o.logx))) el("text", {x: X(v), y: H - m.b + 16, "text-anchor": "middle"}, svg).textContent = v;
+  el("text", {x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle"}, svg).textContent = o.xlabel;
+  el("text", {x: 12, y: (m.t + H - m.b) / 2, transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})`, "text-anchor": "middle"}, svg).textContent = o.ylabel;
+  el("line", {x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: css("--border")}, svg);
+  const labelYs = [];
+  series.forEach(s => {
+    const col = css(s.color);
+    el("path", {d: s.pts.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join(""), fill: "none", stroke: col, "stroke-width": 2, "stroke-dasharray": s.dash || "", "stroke-linejoin": "round"}, svg);
+    s.pts.forEach(p => { if (s.markers !== false) el("circle", {cx: X(p[0]), cy: Y(p[1]), r: 4, fill: col, stroke: css("--surface-1"), "stroke-width": 2}, svg); });
+    if (s.direct) { const last = s.pts[s.pts.length - 1]; let y = Y(last[1]);
+      while (labelYs.some(v => Math.abs(v - y) < 13)) y += 13; labelYs.push(y);
+      el("text", {x: X(last[0]) + 8, y: y + 4, class: "lbl"}, svg).textContent = s.name; }
+  });
+  // hover: nearest x, all series
+  const xsU = [...new Set(xs)].sort((a, b) => a - b);
+  const cross = el("line", {y1: m.t, y2: H - m.b, stroke: css("--text-secondary"), "stroke-dasharray": "3 3", visibility: "hidden"}, svg);
+  const hit = el("rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent"}, svg);
+  hit.addEventListener("mousemove", e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const xv = xsU.reduce((a, b) => Math.abs(X(b) - px) < Math.abs(X(a) - px) ? b : a);
+    cross.setAttribute("x1", X(xv)); cross.setAttribute("x2", X(xv)); cross.setAttribute("visibility", "visible");
+    showTip(e, `<b>${o.xlabel}: ${xv}</b><br>` + series.map(s => { const p = s.pts.find(q => q[0] === xv);
+      return p ? `<span style="color:${css(s.color)}">●</span> ${s.name}: ${fmt(p[1], o.digits ?? 3)}` : ""; }).filter(Boolean).join("<br>")); });
+  hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); });
+  return svg;
+}
+function legend(parent, series) { const l = h("div", null, "legend");
+  series.forEach(s => { const sp = h("span"); const i = h("i"); i.style.background = css(s.color);
+    if (s.dash) i.style.background = `repeating-linear-gradient(90deg,${css(s.color)} 0 4px,transparent 4px 7px)`;
+    sp.append(i, document.createTextNode(s.name)); l.append(sp); }); parent.append(l); }
+
+// ---------- heat map (diverging, shared scale) ----------
+function mix(a, b, t) { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); const A = p(a), B = p(b);
+  return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")"; }
+function divColor(v, lim) { const t = Math.max(-1, Math.min(1, v / lim)); return t < 0 ? mix(css("--mid"), css("--neg"), -t) : mix(css("--mid"), css("--pos"), t); }
+function heat(parent, grid, lim, rain, name) {
+  const ny = grid.length, nx = grid[0].length, c = 9, W = nx * c, H = ny * c;
+  const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, width: "100%", style: "max-width:270px;display:block;margin:auto", role: "img", "aria-label": name, "shape-rendering": "crispEdges"}, parent);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const v = grid[j][i]; const r = el("rect", {x: i * c, y: (ny - 1 - j) * c, width: c, height: c, fill: divColor(v, lim)}, svg);
+    r.addEventListener("mousemove", e => showTip(e, `<b>${name}</b><br>column (${i}, ${j}): ${fmt(v)}${rain[j][i] ? "<br>raining column" : ""}`));
+    r.addEventListener("mouseleave", hideTip); }
+  // rain-footprint outline: draw cell edges between rain and non-rain cells
+  let d = ""; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (rain[j][i]) { const x = i * c, y = (ny - 1 - j) * c;
+    if (i === 0 || !rain[j][i - 1]) d += `M${x} ${y}v${c}`; if (i === nx - 1 || !rain[j][i + 1]) d += `M${x + c} ${y}v${c}`;
+    if (j === ny - 1 || !rain[j + 1][i]) d += `M${x} ${y}h${c}`; if (j === 0 || !rain[j - 1][i]) d += `M${x} ${y + c}h${c}`; }
+  el("path", {d, stroke: css("--ring"), "stroke-width": 1.4, fill: "none", "pointer-events": "none"}, svg);
+}
+
+const EXP = {noda: ["No DA", "--s8"], state: ["State only", "--s1"], state_param: ["State + θ", "--s2"],
+  state_param_theta0: ["State + θ, run with θ=0", "--s5"], oracle: ["Oracle (true θ)", "--s3"], truth_x0_theta0: ["True x₀, θ=0", "--s7"]};
+
+function render() {
+  const tiles = $("#tiles"), secs = $("#sections"); tiles.innerHTML = ""; secs.innerHTML = "";
+  const T = DATA.twin, F = DATA.fused, M = DATA.multires;
+  if (T && T.theta_scores) { const s = T.theta_scores.vt_rain;
+    tiles.append(tile(`${fmt(s.rmse_prior)} → ${fmt(s.rmse_post)}`, `Fall-speed parameter error in raining columns (corr. ${fmt(s.corr, 2)} with truth)`, T.source)); }
+  if (F) { tiles.append(tile(`${F.cg_speed.speedup.toFixed(1)}×`, `One compiled CG program vs host loop of per-step TL/AD (${F.cg_speed.iterations} iterations, ${F.device})`, "results/fused_l4/fused_check_dynamics.json"));
+    tiles.append(tile(F.adjoint_dot_product.relative_error.toExponential(1), `Adjoint dot-product test through a ${F.window_steps}-step window, float32`, "results/fused_l4/fused_check_dynamics.json")); }
+  if (M && M.rows && M.rows[0] && M.rows[0].speedup) { const r = M.rows[0];
+    tiles.append(tile(`${r.speedup.toFixed(2)}×`, `Coarse-grid Gauss-Newton product vs fine (nx ${r.nx}; cosine ${r.jp_cosine.toFixed(3)})`, "results/multires/multires_hvp_dynamics_cpu_nx28_w3.json")); }
+
+  if (T) {
+    const c = card("Twin experiment: recovering a map of rain microphysics", `Two log-multipliers per column on the Thompson rain scheme, θ<sup>v</sup> (fall speed) and θ<sup>e</sup> (evaporation), estimated with the initial state by incremental 4D-Var from ${T.truth.n_obs.toLocaleString()} synthetic 3D reflectivity observations (${T.config.nx}×${T.config.ny}×${T.config.nz}, window ${T.config.window} steps, ${T.config.outer} outer × ${T.config.inner} inner). The outline marks the ${T.truth.rain_columns} columns where it rained. Hover a cell for its value.`, T.source + " · " + T.maps_source);
+    const g = h("div", null, "maps"); g.append(h("div", ""), h("div", "Truth", "h"), h("div", "4D-Var estimate", "h"), h("div", "Error (estimate − truth)", "h"));
+    const nm = ["θᵛ (fall speed)", "θᵉ (evaporation)"];
+    [0, 1].forEach(f => { const lim = Math.max(...T.theta_true[f].flat().map(Math.abs)); g.append(h("div", nm[f], "rh"));
+      const err = T.theta_hat[f].map((r, j) => r.map((v, i) => v - T.theta_true[f][j][i]));
+      [[T.theta_true[f], "truth"], [T.theta_hat[f], "estimate"], [err, "error"]].forEach(([G, k]) => { const d = h("div"); heat(d, G, lim, T.rain, `${nm[f]}, ${k}`); g.append(d); }); });
+    c.append(g);
+    const cb = h("div", null, "cbar"); cb.append(h("span", "negative"), h("div", null, "bar"), h("span", "positive (scale: ± max |truth| per row)")); c.append(cb);
+    const sc = T.theta_scores; const rows = sc ? [["θᵛ", "raining", sc.vt_rain], ["θᵛ", "interior", sc.vt_interior], ["θᵉ", "raining", sc.ev_rain], ["θᵉ", "interior", sc.ev_interior]].map(([a, b, s]) => [a, b, s.rmse_prior, s.rmse_post, s.corr]) : null;
+    if (sc) { const ev = sc.ev_interior, vr = sc.vt_rain;
+      c.append(h("p", `Reading: the fall-speed map is recovered where it rains (error ${fmt(vr.rmse_prior)} → ${fmt(vr.rmse_post)}, correlation ${fmt(vr.corr, 2)}). Evaporation is identified more weakly; away from the rain its error goes ${fmt(ev.rmse_prior)} → ${fmt(ev.rmse_post)}${ev.rmse_post > ev.rmse_prior ? ", worse than the prior" : ""}.`, "sub")); }
+    finish(c, rows, ["field", "columns", "prior RMSE", "posterior RMSE", "corr."]); secs.append(c);
+
+    const c2 = card("Cost function and forecast", "Left: 4D-Var cost after each outer loop (log scale). Right: 3D-reflectivity RMSE against the truth run. In this small domain the rain falls out within ~12 minutes, so even wrong parameters forecast well from the true state: forecast skill cannot score the parameters here, the parameter error above does.", T.source);
+    const row = h("div", null, "row"); const a = h("div"), b = h("div"); a.style.flex = b.style.flex = "1 1 420px";
+    const costS = Object.entries(T.cost).map(([k, v]) => ({name: EXP[k][0], color: EXP[k][1], pts: v.map((y, i) => [i, y]), direct: true}));
+    legend(a, costS); lineChart(a, costS, {logy: true, xlabel: "outer loop", ylabel: "cost J", label: "cost per outer loop", digits: 0, rpad: 100});
+    const fS = Object.entries(T.forecast).filter(([k]) => EXP[k]).map(([k, v]) => ({name: EXP[k][0], color: EXP[k][1], pts: v, markers: false, dash: k === "state_param_theta0" ? "5 4" : ""}));
+    legend(b, fS); lineChart(b, fS, {xlabel: "lead time (min)", ylabel: "3D dBZ RMSE", label: "forecast RMSE", y0: 0, rpad: 16, digits: 2});
+    row.append(a, b); c2.append(row);
+    const leads = T.forecast.noda.map(p => p[0]).filter(l => l % 3 === 0);
+    finish(c2, leads.map(l => [l + " min", ...Object.keys(T.forecast).filter(k => EXP[k]).map(k => T.forecast[k].find(p => p[0] === l)[1])]), ["lead", ...Object.keys(T.forecast).filter(k => EXP[k]).map(k => EXP[k][0])]);
+    secs.append(c2);
+  }
+
+  if (DATA.reorth) { const R = DATA.reorth;
+    const c = card("Float32 Krylov at κ≈2×10⁸: reorthogonalization", "Relative A-norm error (the quantity CG minimizes) of float32 conjugate gradients per iteration, against a float64 solve, with and without full reorthogonalization in the preconditioner inner product. Without it, float32 Lanczos produces 'ghost' copies of the largest eigenvalue and convergence stalls.", "results/reorth_demo/cg_reorth_float32.json");
+    const S = [{name: "plain CG", color: "--s8", pts: R.plain_anorm_error.map((v, i) => [i + 1, v]), markers: false, direct: true}, {name: "with reorth", color: "--s1", pts: R.reorth_anorm_error.map((v, i) => [i + 1, v]), markers: false, direct: true}];
+    legend(c, S); lineChart(c, S, {logy: true, xlabel: "CG iteration", ylabel: "relative A-norm error", label: "CG convergence", w: 720, rpad: 100});
+    finish(c, R.plain_anorm_error.map((v, i) => [i + 1, v, R.reorth_anorm_error[i], R.plain[i], R.reorth[i]]).filter((_, i) => i % 5 === 4), ["iteration", "A-norm error, plain", "A-norm error, reorth", "true residual, plain", "true residual, reorth"]); secs.append(c); }
+
+  const BK = Object.keys(DATA.batched || {});
+  if (BK.length) { const c = card("Batching derivative sweeps on one GPU", "Wall time per direction of k tangent-linear or adjoint sweeps (or per member of k forward steps) run side by side with vmap, relative to one. At these grid sizes one sweep does not fill the GPU, so k sweeps cost much less than k times one. Krylov solvers are sequential and cannot use this; randomized Nyström sketches can.", BK.map(k => `results/batched_tlad/time_batched_tlad_${k}.json`).join(" · "));
+    const pal = ["--s1", "--s2", "--s3", "--s4"]; const S = [], rows = [];
+    BK.forEach((k, ki) => { const rs = (DATA.batched[k].rows || []).filter(r => r.per_direction_vs_k1 != null);
+      ["tangent", "adjoint", "forward"].forEach((mode, mi) => { const pts = rs.filter(r => r.mode === mode).map(r => [r.k, r.per_direction_vs_k1]);
+        if (pts.length) S.push({name: `${{dyn: "dynamics", mp_only: "Thompson", conus: "conus"}[k] || k} ${mode === "forward" ? "forward (members)" : mode}`, color: pal[ki], dash: ["", "5 4", "1 4"][mi], pts, direct: true});
+        rs.filter(r => r.mode === mode).forEach(r => rows.push([k, mode, r.k, r.run_s, r.per_direction_vs_k1])); }); });
+    const ks = [...new Set(S.flatMap(x => x.pts.map(p => p[0])))].sort((a, b) => a - b);
+    S.push({name: "ideal 1/k", color: "--text-secondary", dash: "2 3", markers: false, pts: ks.map(k => [k, 1 / k])});
+    legend(c, S); lineChart(c, S, {logx: true, logy: true, xlabel: "directions k", ylabel: "time per direction / time of k=1", label: "batched sweeps", w: 760, rpad: 180});
+    finish(c, rows, ["physics", "mode", "k", "seconds", "per direction vs k=1"]); secs.append(c); }
+
+  if (F) { const c = card("Verification on the real model", `Great Plains case, dynamical core, ${F.grid.join("×")}, ${F.window_steps}-step window, ${F.controls.toLocaleString()} controls, ${F.observations} reflectivity observations, ${F.device}, float32. Taylor test: the remainder of the first-order expansion falls as ε², so the gradient is that of the program that runs.`, "results/fused_l4/fused_check_dynamics.json");
+    const rows = F.taylor_test.rows; const S = [{name: "|J(v+εp) − J(v) − ε gᵀp|", color: "--s1", pts: rows.map(r => [r.eps, r.first_order_residual]), direct: false},
+      {name: "slope-2 reference", color: "--s7", dash: "5 4", markers: false, pts: rows.map(r => [r.eps, rows[0].first_order_residual * (r.eps / rows[0].eps) ** 2])}];
+    legend(c, S); lineChart(c, S, {logx: true, logy: true, xlabel: "ε", ylabel: "first-order remainder", label: "Taylor test", w: 720, rpad: 20, digits: 4});
+    finish(c, [["dot-product test (relative)", F.adjoint_dot_product.relative_error], ["fused vs per-step Jp (relative)", F.fused_vs_per_step["J p"]], ["fused vs per-step Jᵀw (relative)", F.fused_vs_per_step["J^T w"]],
+      ["whole-window reverse mode vs tape adjoint", F.window_gradient.relative_difference_vs_tape_adjoint], ["CG: fused s / host loop s", `${F.cg_speed.fused_s.toFixed(2)} / ${F.cg_speed.per_step_loop_s.toFixed(2)}`], ["fused compile (one-time) s", F.cg_speed.fused_compile_s]], ["check", "value"]);
+    secs.append(c); }
+}
+render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>
